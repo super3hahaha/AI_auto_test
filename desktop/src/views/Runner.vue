@@ -458,6 +458,19 @@ function applyRerunPlan(source: RerunPlan, resolved: ResolvedRerunPlan) {
   subTab.value = "library";
 }
 
+// 放弃「失败重跑」自动注入的场景，回到干净的普通选择态，让用户自行重选用例和设备。
+// 这里只清本次注入直接写入的状态；当前 App、语言、APK 版本、看板和其它运行偏好都保留。
+// rowSerials 必须一起清，否则用户重新选多台设备后，旧的逐格分派仍会暗中生效。
+function cancelRerunInjection() {
+  pickedCases.value = [];
+  pickedSerials.value = [];
+  Object.keys(rowSerials).forEach((k) => delete rowSerials[k]);
+  activeRerun.value = null;
+  rerunDialogPlan.value = null;
+  rerunDialogInitialReplacements.value = {};
+  err.value = "";
+}
+
 function confirmRerunDevices(replacements: Record<string, string>) {
   const source = rerunDialogPlan.value;
   if (!source) return;
@@ -677,6 +690,12 @@ onActivated(() => { if (!runStore.running) loadAll(); });
     <!-- ══════ 场景库：选择 App / 用例 / 设备 / 看板 + 执行 ══════ -->
     <div v-show="subTab === 'library'" class="library">
     <div v-if="err" class="err">{{ err }}</div>
+    <div v-if="activeRerun" class="rerun-injection-banner">
+      <span>当前为失败重跑场景：已注入 {{ pickedCases.length }} 条用例、{{ pickedSerials.length }} 台设备</span>
+      <button class="sm" :disabled="runStore.running || runStore.publishing" @click="cancelRerunInjection">
+        取消失败重跑
+      </button>
+    </div>
 
     <div class="cols">
       <!-- ── 左：App 库 ── -->
@@ -1176,6 +1195,14 @@ h2 { margin: 0; font-weight: 500; }
 }
 .help-btn:hover { border-color: var(--text-accent); color: var(--text-accent); }
 .run-btn { margin: 0 12px 12px; }
+
+.rerun-injection-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin-bottom: 10px; padding: 8px 10px; border: 0.5px solid var(--text-accent);
+  border-radius: var(--radius); background: var(--bg-accent); color: var(--text-primary);
+  font-size: 12px;
+}
+.rerun-injection-banner button { flex-shrink: 0; }
 
 .pill.sm, .sm { font-size: 11px; }
 button.sm { padding: 3px 8px; }

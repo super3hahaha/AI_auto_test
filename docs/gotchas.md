@@ -2780,3 +2780,26 @@ FLAC audio bitstream，`ffprobe` 给出 `format_name=flac`、`codec_name=flac`�
 `rowDevs()` 对重跑行始终尊重显式分配，启动前再用在线集合校验最终 plan，掉线则重新要求用户确认。
 **通用教训**：任何“列表刷新会顺手修正选择”的 UX 逻辑，一旦选择已具有审计/授权含义，就必须改成
 只读刷新 + 显式重新确认；不能把普通浏览态的便利默认继续套用。
+
+
+## MP3Cutter 2.3.8 裁剪页默认不播放（2026-11-17）
+
+- 用户确认：2.3.8 进入裁剪页不再自动播放。8 条普通 `flow_cut_*.sh` 移除入页后无条件点击 `play_btn` 的暂停兜底，避免反而开启播放。
+- `flow_cut_mark.sh` 依赖播放头推进：读取默认选区后显式播放，打完两个标记再暂停；不能一起删除这里的播放操作。
+- 以上脚本按 2.3.8 行为执行；旧版自动播放行为不再由这些入页步骤兼容。
+- 验证：R5CX424XYSN / 2.3.8D / 英文界面，`LANG_CODE=en` 下 `CUT-CORE-02`（保存、重命名、产物校验）及 `CUT-MARK-01`（标记、删除、撤销/重做）均 exit=0；9 个修改脚本均通过 `bash -n`。其余脚本尚未逐条真机回归，中文源语言全量回归也尚未执行，不能视为全部多语言验收完成。
+
+## MP3Cutter 2.3.8 开屏 IAP 按实际页面清障（2026-11-17）
+
+- 用户确认：第二次 force-stop 启动时可能出现开屏 IAP，非每次出现，会员不出现；不能按 flow 顺序或启动计数决定是否 BACK。
+- R5CX424XYSN 实测组件：`ringtone.maker.mp3.cutter.audio/com.inshot.videotomp3.PremiumActivity`。公共规则 `mp3cutter-premium-back` 仅在此组件命中后按 BACK；首页不命中，无语言常量。
+- 该页有持续动画，shell `uiautomator dump` 实测报 `could not get idle state`。规则声明 `focus_only: true`，`_sweep_loop` 在 dump 前处理显式限定组件、唯一动作为 BACK 的规则；普通广告规则仍按原逻辑读取节点。
+- 真机验证：默认 shell 后端 sweep 命中一次 BACK → `waitfor id ll_cut` 确认首页 → 再次检查该规则无命中。模拟验证覆盖 dump 不可用、首页、其他包及 `--only` 排除；未跑全量 flow，也未验证会员账户。
+- 当前用例未主动测试 PremiumActivity；未来新增订阅页断言时须排除此清障规则，避免主动进入后被自动关闭。
+- 第二种 IAP 也已在 R5CX424XYSN 验证：界面为 `Start Free Trial` 三天试用款（第一种为月/年/终身三档 `Continue` 款），两者均使用同一 `PremiumActivity`，现有规则已覆盖，无需新增文案匹配。实际 sweep 一次 BACK 后，`waitfor id ll_cut` 命中，前台为 `NewMainActivity`；首页再次检查无命中。
+
+## VOICE 搜索点击重试不能复用转场缓存（2026-11-17）
+
+- VOICE-CORE-01 / 2.3.8D / R5CX424XYSN：10:57:12 的 picker 缓存中 btn_search bounds 为 `[1921,112][2004,195]`，超出 1080 宽屏幕；02-picker 截图仍处于转场。三轮点击复用同一缓存，点击返回成功但搜索框始终未出现。
+- flow_voice_core.sh 每轮搜索点击改为实时 tapid 定位，不带 --from-cache；点击或搜索框等待失败后清障再重试，最多三轮，最终失败仍采证并 finish。仅改变 resource-id 路径，无新增语言常量。
+- 验证：bash -n 通过；尚未真机复跑，不能视为完整回归或多语言验收通过。

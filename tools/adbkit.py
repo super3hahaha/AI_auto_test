@@ -1203,6 +1203,25 @@ def _sweep_loop(rounds, interval, patience, rules=None, only=None, dry_run=False
     prev_focus, prev_hit, escalate = None, None, set()
     for rnd in range(1, rounds + 1):
         focus = _current_focus()
+        # 开屏 IAP 有持续动画，shell dump 可能报 could not get idle state。
+        # 仅显式声明 focus_only、精确限定组件且唯一动作是 BACK 的规则可绕过 dump。
+        # 其他规则仍需正常读取节点，不能提前触发广告的无条件 BACK 兜底。
+        focus_rules = [r for r in rules if r.get("focus_only")
+                       and r.get("scope", "").count("/") == 1
+                       and r.get("scope") not in _ANY_SCOPE
+                       and len(r.get("match", [])) == 1
+                       and r["match"][0].get("by") == "keyevent-back"]
+        focus_hit = _sweep_one_round([], focus, focus_rules, only_set, dry_run)
+        if focus_hit:
+            if verbose:
+                tag = "[命中]" if dry_run else "[点掉]"
+                print(f"{tag} 第{rnd}轮 {focus_hit[0]}: keyevent-back=KEYCODE_BACK @ (-1,-1)")
+            fired.append(focus_hit)
+            quiet = 0
+            prev_focus, prev_hit = focus, focus_hit
+            if rnd < rounds:
+                time.sleep(interval)
+            continue
         if prev_hit and focus == prev_focus and prev_hit[1] not in _TERMINAL_BY:
             escalate.add(prev_hit[0])
         try:

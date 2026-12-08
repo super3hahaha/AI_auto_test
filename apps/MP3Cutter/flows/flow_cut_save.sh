@@ -118,9 +118,9 @@ for _ in 1 2 3; do
   # 通知/音频这两个系统权限弹窗改交给 sweep（perm-allow 规则覆盖 allow/allow_all/foreground 变体，
   # 顺序无关、有几个点几个），比原来固定点两次 permission_allow_button 更稳，还顺带兜这一步的广告。
   sweep --rounds 5 --interval 0.6 --patience 2
-  $AK waitfor text "$(t 选择音频)" --timeout 4 --cache picker >/dev/null 2>&1 && { PICKER_FOUND=1; break; }
+  $AK waitfor text "$(t 选择音频 select_audio)" --timeout 4 --cache picker >/dev/null 2>&1 && { PICKER_FOUND=1; break; }
 done
-[ "$PICKER_FOUND" = "1" ] || $AK waitfor text "$(t 选择音频)" --timeout 4 --cache picker >/dev/null
+[ "$PICKER_FOUND" = "1" ] || $AK waitfor text "$(t 选择音频 select_audio)" --timeout 4 --cache picker >/dev/null
 $AK --case "$CASE" shot 02-picker "进入「选择音频」列表" >/dev/null; log "选择音频"
 
 # 2026-07-17 改为搜索定位：点搜索图标 → 输入文件名 → 点结果，比在长列表里翻找/裸猜第一项更稳。
@@ -154,7 +154,7 @@ $AK waitfor id take_save --timeout 8 --cache editor >/dev/null
 # output-check 报"实际38400ms vs 预期0ms"、必然误判失败——真机验证：把读字段挪到
 # waitfor id take_save 成功后立刻做（旧布局还在，早于 guide_mask/play_btn 那 1-3 秒），读到
 # 00:10.8/00:49.2（跟历史同素材默认选区完全一致），EXPECT_MS=38400ms，跟保存后真实产物
-# duration=38400ms 完全对上（0ms差）。截图仍放在 guide_mask/play_btn 之后拍（画面更干净），
+# duration=38400ms 完全对上（0ms差）。截图仍放在关闭 guide_mask 之后拍（画面更干净），
 # 只是把"读字段"这个动作单独提前，截图文案复用提前读到的 START/END/TOTAL 即可，
 # --used-dump 语义上只要求 ui_dir 下存在任意 dump 文件，不要求跟截图同一时刻（见 adbkit.py
 # cmd_shot 对 --used-dump 的检查逻辑），提前读不影响这条声明的有效性。
@@ -182,9 +182,7 @@ for i in 1 2 3 4 5; do
   $AK tapid guide_mask_view --timeout 2 >/dev/null 2>&1 || break
 done
 
-# 选中音频进编辑器会自动开始播放——先点暂停停下来再截图（best-effort，找不到 play_btn 就跳过，
-# 不阻断）；此刻布局多半已经切到新版波形拖拽 UI，不能再指望这一步之后还能读到上面那三个字段。
-$AK tapid play_btn --timeout 3 >/dev/null 2>&1 || true
+# 2.3.8 起进入裁剪页默认不播放，无需点击 play_btn（点击反而会开始播放）。
 
 $AK --case "$CASE" shot 03-editor "进入剪辑器，新手引导已关、保留默认选区（起 $START / 止 $END / $TOTAL）" --used-dump >/dev/null
 log "剪辑器：选区 $START-$END（$TOTAL，预期时长 ${EXPECT_MS}ms）"
@@ -213,10 +211,10 @@ $AK tapid btn_convert --timeout 8 >/dev/null
 # 转换本身也要几秒，这里多轮清障（interval 1s 留给广告倒计时/跳过按钮延迟出现，最长约 10s）：
 # 有广告就等它出跳过按钮点掉，没广告则连续 patience 轮无命中很快退，不会白等满 10s。
 sweep --rounds 10 --interval 1 --patience 3
-if $AK waitfor text "$(t 音频已保存)" --timeout 15 >/dev/null 2>&1; then
+if $AK waitfor text "$(t 音频已保存 audio_saved)" --timeout 15 >/dev/null 2>&1; then
   # dump 前再确认几轮（防事后插屏广告二次盖住结果页，见 tools/flow_result_settle.sh 头注
   # 2026-09-04 条目），确认不掉也不阻塞，带着广告截图往下走。
-  settle_result_page text "$(t 音频已保存)"
+  settle_result_page text "$(t 音频已保存 audio_saved)"
   # 结果页同样不能只说"已生成"——读结果页 info 控件的"大小｜时长"文本存进断言；
   # 再跑一次 output-check 用编辑器选区算出的预期时长做交叉核对，MediaStore 那行的
   # 断言会带精确 _size/duration + 是否跟预期一致的结论，而不是"完整性通过"这种空话。

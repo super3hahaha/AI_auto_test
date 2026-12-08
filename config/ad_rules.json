@@ -3,6 +3,16 @@
   "version": 1,
   "rules": [
     {
+      "id": "mp3cutter-premium-back",
+      "_note": "MP3Cutter 2.3.8 新增开屏 IAP：用户确认仅第二次 force-stop 启动时可能出现，会员不出现，不能按脚本顺序/启动计数或无条件 BACK 处理。R5CX424XYSN 真机页面为此精确组件，出现时按系统返回退出；无语言常量。公共 sweep 及等待清障共用，后续若增加主动验证订阅页的用例须显式排除此规则。",
+      "scope": "ringtone.maker.mp3.cutter.audio/com.inshot.videotomp3.PremiumActivity",
+      "focus_only": true,
+      "action": "tap_matched",
+      "match": [
+        {"by": "keyevent-back"}
+      ]
+    },
+    {
       "id": "ad-admob-close",
       "scope": "AdActivity",
       "action": "tap_matched",
